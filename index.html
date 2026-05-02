@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>For Akka</title>
+    <style>
+        /* --- CSS VARIABLES & RESET --- */
+        :root {
+            --bg-color: #050505;
+            --text-color: #e0e0e0;
+            --gold: #d4af37;
+            --gold-glow: rgba(212, 175, 55, 0.4);
+            --glass-bg: rgba(20, 20, 20, 0.4);
+            --glass-border: rgba(255, 255, 255, 0.05);
+            --font-main: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            --font-serif: 'Georgia', serif;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+
+        /* --- ATMOSPHERICS --- */
+        .film-grain {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.04;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        .light-leak {
+            position: fixed;
+            top: -20%; left: -10%; width: 50vw; height: 50vh;
+            background: radial-gradient(circle, rgba(40,20,50,0.3) 0%, rgba(0,0,0,0) 70%);
+            filter: blur(60px);
+            pointer-events: none;
+            z-index: 0;
+            animation: drift 20s infinite alternate ease-in-out;
+        }
+
+        .light-leak.two {
+            top: 60%; left: 70%;
+            background: radial-gradient(circle, rgba(50,40,20,0.2) 0%, rgba(0,0,0,0) 70%);
+            animation-duration: 25s;
+            animation-direction: alternate-reverse;
+        }
+
+        .dust {
+            position: fixed;
+            background: #fff;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0;
+            box-shadow: 0 0 4px #fff;
+        }
+
+        @keyframes drift {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(50px, 30px) scale(1.2); }
+        }
+
+        @keyframes floatDust {
+            0% { transform: translateY(0px) translateX(0px); opacity: 0; }
+            20% { opacity: 0.6; }
+            80% { opacity: 0.6; }
+            100% { transform: translateY(-100vh) translateX(50px); opacity: 0; }
+        }
+
+        /* --- STAGE 1: THE LETTER --- */
+        #intro-stage {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: var(--bg-color);
+            z-index: 100;
+            transition: opacity 2s ease, visibility 2s;
+        }
+
+        .letter-wrapper {
+            position: relative;
+            width: 300px;
+            height: 200px;
+            cursor: pointer;
+            transition: transform 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        .letter-wrapper:hover {
+            transform: scale(1.02);
+            filter: drop-shadow(0 0 20px var(--gold-glow));
+        }
+
+        .envelope {
+            width: 100%; height: 100%;
+            background: #111;
+            position: absolute;
+            border: 1px solid #222;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.8), 0 10px 30px rgba(0,0,0,0.9);
+        }
+
+        .envelope-flap {
+            position: absolute;
+            top: 0; left: 0;
+            width: 0; height: 0;
+            border-left: 150px solid transparent;
+            border-right: 150px solid transparent;
+            border-top: 110px solid #1a1a1a;
+            transform-origin: top;
+            transition: transform 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 3;
+        }
+
+        .envelope-body {
+            position: absolute;
+            bottom: 0; left: 0;
+            width: 0; height: 0;
+            border-left: 150px solid #0a0a0a;
+            border-right: 150px solid #0a0a0a;
+            border-bottom: 100px solid #151515;
+            z-index: 2;
+        }
+
+        .seal {
+            position: absolute;
+            top: 100px; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px; height: 40px;
+            background: radial-gradient(circle, #5a0000, #300000);
+            border-radius: 50%;
+            z-index: 4;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+            transition: opacity 0.5s ease;
+        }
+
+        .letter-wrapper.open .envelope-flap {
+            transform: rotateX(180deg);
+        }
+        .letter-wrapper.open .seal {
+            opacity: 0;
+        }
+        .letter-wrapper.open {
+            transform: scale(1.1) translateY(20px);
+            opacity: 0;
+            transition: transform 2s ease, opacity 2s ease 1s;
+        }
+
+        /* --- STAGE 2: MAIN NARRATIVE --- */
+        #main-experience {
+            display: none;
+            opacity: 0;
+            transition: opacity 3s ease;
+            position: relative;
+            z-index: 10;
+        }
+
+        .section {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        /* Cinematic Backgrounds for Ken Burns effect */
+        .cinematic-bg {
+            position: absolute;
+            top: -10%; left: -10%;
+            width: 120%; height: 120%;
+            z-index: -1;
+            background-size: cover;
+            background-position: center;
+            opacity: 0.3;
+            transform: scale(1);
+            transition: transform 15s ease-out;
+        }
+
+        .section.active .cinematic-bg {
+            transform: scale(1.1);
+        }
+
+        /* Abstract ethereal backgrounds */
+        #bg-1 { background: radial-gradient(circle at center, #1a1525, #000); }
+        #bg-2 { background: radial-gradient(circle at bottom, #0f1b29, #000); }
+        #bg-3 { background: radial-gradient(circle at top right, #291a0f, #000); }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            padding: 4rem;
+            border-radius: 10px;
+            max-width: 800px;
+            width: 90%;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            transform: translateY(40px);
+            opacity: 0;
+            transition: all 1.5s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        .section.active .glass-panel {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        h1 {
+            font-family: var(--font-serif);
+            font-weight: normal;
+            font-size: 3rem;
+            color: var(--gold);
+            text-shadow: 0 0 20px var(--gold-glow);
+            text-align: center;
+            margin-bottom: 1rem;
+            letter-spacing: 2px;
+            opacity: 0;
+            animation: slowFadeIn 4s ease forwards 1s;
+        }
+
+        h2 {
+            font-family: var(--font-serif);
+            font-weight: normal;
+            font-size: 1.5rem;
+            color: var(--gold);
+            margin-bottom: 1.5rem;
+            letter-spacing: 1px;
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 0.5rem;
+        }
+
+        p.story-text {
+            font-size: 1.2rem;
+            line-height: 1.8;
+            margin-bottom: 1.5rem;
+            color: #ccc;
+        }
+
+        /* Word-by-word animation */
+        .word {
+            opacity: 0;
+            display: inline-block;
+            transform: translateY(5px);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+        .word.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* --- STAGE 3: CLIMAX & SUSPENSE --- */
+        #climax-section {
+            background-color: #000;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .suspense-trigger {
+            background: transparent;
+            border: 1px solid var(--glass-border);
+            color: #888;
+            padding: 15px 40px;
+            font-size: 1rem;
+            letter-spacing: 3px;
+            cursor: pointer;
+            border-radius: 30px;
+            transition: all 0.5s ease;
+            position: relative;
+            overflow: hidden;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        .section.active .suspense-trigger {
+            opacity: 1;
+            transform: translateY(0);
+            transition-delay: 2s;
+        }
+
+        .suspense-trigger:hover {
+            color: var(--gold);
+            border-color: var(--gold);
+            box-shadow: 0 0 20px var(--gold-glow);
+        }
+
+        .final-message {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 500;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 3s ease;
+        }
+
+        .final-message h1 {
+            font-size: 4rem;
+            color: #fff;
+            text-shadow: 0 0 30px rgba(255,255,255,0.5);
+            text-align: center;
+            max-width: 80%;
+            animation: none; /* Controlled by JS */
+        }
+
+        .final-message.reveal {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* --- STAGE 4: CREDITS --- */
+        #credits {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #000;
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            overflow: hidden;
+        }
+
+        .credits-content {
+            text-align: center;
+            transform: translateY(100%);
+            animation: rollCredits 25s linear forwards;
+        }
+
+        .credit-role {
+            font-family: var(--font-serif);
+            color: var(--gold);
+            font-size: 1.2rem;
+            margin-top: 3rem;
+            letter-spacing: 2px;
+            opacity: 0.8;
+        }
+
+        .credit-name {
+            font-size: 2rem;
+            color: #fff;
+            margin-top: 0.5rem;
+            letter-spacing: 4px;
+        }
+
+        @keyframes rollCredits {
+            0% { transform: translateY(100%); }
+            100% { transform: translateY(-150%); }
+        }
+
+        @keyframes slowFadeIn {
+            0% { opacity: 0; transform: translateY(-20px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            h1 { font-size: 2rem; }
+            .glass-panel { padding: 2rem; width: 95%; }
+            p.story-text { font-size: 1rem; }
+            .final-message h1 { font-size: 2.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Atmospheric Layers -->
+    <div class="film-grain"></div>
+    <div class="light-leak"></div>
+    <div class="light-leak two"></div>
+    <div id="dust-container"></div>
+
+    <!-- Hidden Audio Elements (Using Base64 silent/ambient placeholders to prevent console errors. In reality, you would link to actual .mp3 files here) -->
+    <audio id="sfx-paper" preload="auto" src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
+    <audio id="sfx-heartbeat" preload="auto" src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
+    <audio id="bgm" loop preload="auto" src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
+
+    <!-- STAGE 1: The Letter -->
+    <div id="intro-stage">
+        <div class="letter-wrapper" id="sealed-letter">
+            <div class="envelope">
+                <div class="envelope-flap"></div>
+                <div class="envelope-body"></div>
+                <div class="seal"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- STAGE 2: Main Narrative -->
+    <div id="main-experience">
+        
+        <div class="section" style="min-height: 80vh;">
+            <h1>For Akka,<br>My Second Mother, My Forever</h1>
+        </div>
+
+        <div class="section">
+            <div class="cinematic-bg" id="bg-1"></div>
+            <div class="glass-panel">
+                <h2>The Shadow & The Light</h2>
+                <p class="story-text animate-type">I spent my entire childhood looking up, tracing the steps you left behind. You were always a few years ahead, a little taller, a little wiser, carrying the weight of being the 'first' so I wouldn't have to.</p>
+                <p class="story-text animate-type">I used to think you were just standing in my light. It took me growing up to realize you were actually shielding me from the harshness of the sun.</p>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="cinematic-bg" id="bg-2"></div>
+            <div class="glass-panel">
+                <h2>The Chaos</h2>
+                <p class="story-text animate-type">We were a storm. Stolen clothes, slammed doors, voices echoing through the house over things that feel so infinitely small now.</p>
+                <p class="story-text animate-type">But beneath every fight was a silent, unbreakable rule: no one else was allowed to hurt us. We fought fiercely, but we protected each other even fiercer. You taught me how to stand my ground, usually by making me stand it against you.</p>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="cinematic-bg" id="bg-3"></div>
+            <div class="glass-panel">
+                <h2>The Anchor</h2>
+                <p class="story-text animate-type">As the world got louder, and the years moved faster, things changed. Friends came and went, cities shifted, but one thing never did.</p>
+                <p class="story-text animate-type">When my world felt like it was spinning, I didn't need words. I just needed to know you were there. You have always been my quiet safe space, the anchor that keeps me from drifting too far into the dark.</p>
+            </div>
+        </div>
+
+        <!-- STAGE 3: Climax Build-up -->
+        <div class="section" id="climax-section">
+            <p class="story-text animate-type" style="text-align: center; color: #666; font-style: italic;">There's something I don't say enough.</p>
+            <p class="story-text animate-type" style="text-align: center; color: #444; font-size: 0.9rem;">Something I've kept folded in my heart.</p>
+            <br><br>
+            <button class="suspense-trigger" id="climax-btn">LISTEN</button>
+        </div>
+
+    </div>
+
+    <!-- Final Message Reveal -->
+    <div class="final-message" id="final-message-screen">
+        <h1 id="final-text">Happy Birthday, Akka.<br>You are not just my sister…<br>you are my home.</h1>
+    </div>
+
+    <!-- STAGE 4: Credits -->
+    <div id="credits">
+        <div class="credits-content" id="credits-content">
+            <div class="credit-role">The Constant Strength</div>
+            <div class="credit-name">Akka</div>
+            
+            <div class="credit-role">The First Friend</div>
+            <div class="credit-name">Akka</div>
+
+            <div class="credit-role">The Fierce Protector</div>
+            <div class="credit-name">Akka</div>
+
+            <div class="credit-role">The Forever Home</div>
+            <div class="credit-name">Akka</div>
+
+            <div style="margin-top: 10rem; color: #444; font-style: italic; letter-spacing: 1px;">With all my love. Always.</div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. Dust Particle Generation ---
+        const dustContainer = document.getElementById('dust-container');
+        for(let i = 0; i < 40; i++) {
+            let dust = document.createElement('div');
+            dust.className = 'dust';
+            let size = Math.random() * 3 + 1; // 1px to 4px
+            dust.style.width = size + 'px';
+            dust.style.height = size + 'px';
+            dust.style.left = Math.random() * 100 + 'vw';
+            dust.style.top = Math.random() * 100 + 'vh';
+            dust.style.animation = `floatDust ${Math.random() * 10 + 10}s infinite linear ${Math.random() * 5}s`;
+            dustContainer.appendChild(dust);
+        }
+
+        // --- 2. Audio Setup & Letter Interaction ---
+        const letter = document.getElementById('sealed-letter');
+        const introStage = document.getElementById('intro-stage');
+        const mainExperience = document.getElementById('main-experience');
+        
+        const sfxPaper = document.getElementById('sfx-paper');
+        const sfxHeartbeat = document.getElementById('sfx-heartbeat');
+        const bgm = document.getElementById('bgm');
+        bgm.volume = 0.4;
+
+        letter.addEventListener('click', () => {
+            // Play initial sounds (requires user interaction to bypass autoplay restrictions)
+            sfxPaper.play().catch(e => console.log("Audio play blocked", e));
+            bgm.play().catch(e => console.log("Audio play blocked", e));
+
+            // Animate letter
+            letter.classList.add('open');
+
+            // Fade out intro, fade in main
+            setTimeout(() => {
+                introStage.style.opacity = '0';
+                setTimeout(() => {
+                    introStage.style.display = 'none';
+                    mainExperience.style.display = 'block';
+                    // Trigger reflow to ensure transition happens
+                    void mainExperience.offsetWidth;
+                    mainExperience.style.opacity = '1';
+                }, 2000);
+            }, 1500);
+        });
+
+        // --- 3. Word-by-Word Text Splitter ---
+        const textElements = document.querySelectorAll('.animate-type');
+        textElements.forEach(el => {
+            const words = el.innerText.split(' ');
+            el.innerHTML = '';
+            words.forEach(word => {
+                const span = document.createElement('span');
+                span.className = 'word';
+                span.innerHTML = word + '&nbsp;';
+                el.appendChild(span);
+            });
+        });
+
+        // --- 4. Scroll Observer (Ken Burns & Text Typing) ---
+        const observerOptions = {
+            root: null,
+            rootMargin: '0px',
+            threshold: 0.4 // Trigger when 40% of section is visible
+        };
+
+        const sectionObserver = new IntersectionObserver((entries, observer) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('active');
+                    
+                    // Trigger word-by-word animation
+                    const words = entry.target.querySelectorAll('.word');
+                    words.forEach((word, index) => {
+                        setTimeout(() => {
+                            word.classList.add('visible');
+                        }, index * 100); // 100ms delay between words
+                    });
+
+                    // Unobserve to run only once
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.section').forEach(sec => {
+            sectionObserver.observe(sec);
+        });
+
+        // --- 5. Climax & Thriller Elements ---
+        const climaxBtn = document.getElementById('climax-btn');
+        const finalScreen = document.getElementById('final-message-screen');
+        const creditsScreen = document.getElementById('credits');
+        const finalMessageH1 = document.getElementById('final-text');
+
+        climaxBtn.addEventListener('click', () => {
+            // Suspense logic: dim screen, play heartbeat
+            mainExperience.style.transition = "opacity 2s ease";
+            mainExperience.style.opacity = "0";
+            
+            // Lower BGM volume
+            let fadeAudio = setInterval(() => {
+                if(bgm.volume > 0.05) { bgm.volume -= 0.05; }
+                else { clearInterval(fadeAudio); }
+            }, 200);
+
+            sfxHeartbeat.play().catch(e => console.log(e));
+
+            // Delayed Reveal
+            setTimeout(() => {
+                finalScreen.classList.add('reveal');
+                
+                // Animate final text slowly
+                finalMessageH1.style.animation = "slowFadeIn 4s ease forwards";
+
+                // Transition to credits
+                setTimeout(() => {
+                    finalScreen.style.opacity = "0";
+                    setTimeout(() => {
+                        creditsScreen.style.display = "flex";
+                        // The CSS animation 'rollCredits' handles the rest
+                    }, 3000);
+                }, 8000); // Hold final message for 8 seconds
+
+            }, 2500); // 2.5 second dark pause for tension
+        });
+    </script>
+</body>
+</html>
